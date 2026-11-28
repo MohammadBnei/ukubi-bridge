@@ -31,6 +31,7 @@ const (
 	maxNumber   = 999_999_999
 	maxNeeds    = 10
 	maxNeed     = 200
+	maxTopic    = 120
 )
 
 // post is what a post says: the body's fields and the stored data's, no other. needs_you nil is absent; empty clears.
@@ -44,6 +45,8 @@ type post struct {
 	About        []about   `json:"about,omitempty"`
 	NeedsYou     *[]string `json:"needs_you,omitempty"`
 	Corrects     string    `json:"corrects,omitempty"`
+	ReplyTo      string    `json:"reply_to,omitempty"` // the post_id of the post it answers
+	Topic        string    `json:"topic,omitempty"`    // a one-line title: the post opens a topic
 }
 
 // about is a PR or an issue of a listed repo.
@@ -64,7 +67,7 @@ func Post(ctx context.Context, body []byte, repos map[string]bool, now time.Time
 	var p post
 	if jsonv2.Unmarshal(body, &fields) != nil || slices.ContainsFunc(values(fields), func(v jsontext.Value) bool { return v.Kind() == 'n' }) ||
 		jsonv2.Unmarshal(body, &p, jsonv2.RejectUnknownMembers(true)) != nil {
-		return event.Event{}, nil, errors.New("body: not a JSON object of the fields session, session_label, repo, branch, post_id, text, about, needs_you and corrects, each of its type")
+		return event.Event{}, nil, errors.New("body: not a JSON object of the fields session, session_label, repo, branch, post_id, text, about, needs_you, corrects, reply_to and topic, each of its type")
 	}
 	if err := p.check(repos, maxRawLabel); err != nil {
 		return event.Event{}, nil, err
@@ -91,7 +94,8 @@ func Post(ctx context.Context, body []byte, repos map[string]bool, now time.Time
 	if p.SessionLabel = line("session_label", p.SessionLabel); utf8.RuneCountInString(p.SessionLabel) > maxLabel {
 		p.SessionLabel = strings.TrimSpace(string([]rune(p.SessionLabel)[:maxLabel]))
 	}
-	p.Repo, p.Branch = line("repo", p.Repo), line("branch", p.Branch)
+	topic := p.Topic != ""
+	p.Repo, p.Branch, p.Topic = line("repo", p.Repo), line("branch", p.Branch), line("topic", p.Topic)
 	if p.NeedsYou != nil {
 		for i, s := range *p.NeedsYou {
 			(*p.NeedsYou)[i] = line(fmt.Sprintf("needs_you[%d]", i), s)
@@ -99,6 +103,9 @@ func Post(ctx context.Context, body []byte, repos map[string]bool, now time.Time
 	}
 	if stopped != nil {
 		return event.Event{}, nil, stopped
+	}
+	if topic && p.Topic == "" { // only characters the bridge drops
+		return event.Event{}, hidden, fmt.Errorf("topic: not 1 to %d characters", maxTopic)
 	}
 	if err := p.check(repos, maxLabel); err != nil {
 		return event.Event{}, hidden, err
@@ -140,6 +147,12 @@ func (p post) check(repos map[string]bool, label int) error {
 		return errors.New("post_id: not a lowercase UUID")
 	case p.Corrects != "" && (!uuid.MatchString(p.Corrects) || p.Corrects == p.PostID):
 		return errors.New("corrects: not the post_id of another post")
+	case p.ReplyTo != "" && (!uuid.MatchString(p.ReplyTo) || p.ReplyTo == p.PostID):
+		return errors.New("reply_to: not the post_id of another post")
+	case p.Topic != "" && (strings.TrimSpace(p.Topic) == "" || n(p.Topic) > maxTopic):
+		return fmt.Errorf("topic: not 1 to %d characters", maxTopic)
+	case p.Topic != "" && p.ReplyTo != "":
+		return errors.New("topic: a reply cannot open a topic")
 	case n(p.SessionLabel) > label:
 		return fmt.Errorf("session_label: over %d characters", label)
 	case n(p.Repo) > maxName:

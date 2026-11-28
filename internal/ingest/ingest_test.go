@@ -42,6 +42,7 @@ const (
 	session = "11111111-2222-4333-8444-555555555555"
 	postID  = "66666666-7777-4888-9999-000000000000"
 	other   = "66666666-7777-4888-9999-000000000001"
+	parent  = "aaaaaaaa-7777-4888-9999-00000000000b"
 )
 
 var (
@@ -52,7 +53,7 @@ var (
 // body is a good body with changes; a nil value removes the field.
 func body(t *testing.T, changes map[string]any) []byte {
 	m := map[string]any{"session": session, "session_label": "feed", "repo": "o/r", "branch": "feat/x", "post_id": postID, "text": "Done.",
-		"about": []any{map[string]any{"repo": "o/r", "number": 7}}, "needs_you": []string{"merge #7"}, "corrects": other}
+		"about": []any{map[string]any{"repo": "o/r", "number": 7}}, "needs_you": []string{"merge #7"}, "corrects": other, "reply_to": parent}
 	maps.Copy(m, changes)
 	maps.DeleteFunc(m, func(_ string, v any) bool { return v == nil })
 	b, err := json.Marshal(m)
@@ -85,7 +86,7 @@ func TestPost(t *testing.T) {
 		t.Errorf("a trust attribute is set: %+v", e)
 	}
 	want := map[string]any{"session": session, "session_label": "feed", "repo": "o/r", "branch": "feat/x", "post_id": postID, "text": "Done.",
-		"about": []any{map[string]any{"repo": "o/r", "number": 7.0}}, "needs_you": []any{"merge #7"}, "corrects": other}
+		"about": []any{map[string]any{"repo": "o/r", "number": 7.0}}, "needs_you": []any{"merge #7"}, "corrects": other, "reply_to": parent}
 	if !reflect.DeepEqual(d, want) {
 		t.Errorf("%v, want %v", d, want)
 	}
@@ -94,7 +95,7 @@ func TestPost(t *testing.T) {
 		t.Errorf("%s is not in contract/events.yaml (%v)", e.Type, err)
 	}
 	// Only the ids and the text are required, and an absent field stays absent.
-	_, d, _ = build(t, map[string]any{"session_label": nil, "repo": nil, "branch": nil, "about": nil, "needs_you": nil, "corrects": nil})
+	_, d, _ = build(t, map[string]any{"session_label": nil, "repo": nil, "branch": nil, "about": nil, "needs_you": nil, "corrects": nil, "reply_to": nil})
 	if !reflect.DeepEqual(d, map[string]any{"session": session, "post_id": postID, "text": "Done."}) {
 		t.Errorf("%v", d)
 	}
@@ -144,6 +145,10 @@ func TestPostRefuses(t *testing.T) {
 		"needs long": {map[string]any{"needs_you": []string{"x", long(200) + "a"}}, "needs_you[1]"}, "needs empty": {map[string]any{"needs_you": []string{""}}, "needs_you[0]"},
 		"needs blank": {map[string]any{"needs_you": []string{" \u200b"}}, "needs_you[0]"}, "needs null": {map[string]any{"needs_you": []any{nil}}, "needs_you[0]"},
 		"corrects not a uuid": {map[string]any{"corrects": "x"}, "corrects"}, "corrects itself": {map[string]any{"corrects": postID}, "corrects"},
+		"reply_to not a uuid": {map[string]any{"reply_to": "x"}, "reply_to"}, "reply_to itself": {map[string]any{"reply_to": postID}, "reply_to"},
+		"reply_to upper": {map[string]any{"reply_to": strings.ToUpper(parent)}, "reply_to"}, "topic and reply": {map[string]any{"topic": "x"}, "topic"},
+		"topic long": {map[string]any{"reply_to": nil, "topic": long(120) + "a"}, "topic"}, "topic blank": {map[string]any{"reply_to": nil, "topic": " \u200b"}, "topic"},
+		"topic list": {map[string]any{"reply_to": nil, "topic": []string{"x"}}, "body"},
 	} {
 		if _, _, err := Post(context.Background(), body(t, c.changes), repos, now); err == nil || !strings.HasPrefix(err.Error(), c.names) {
 			t.Errorf("%s: %v, want %s", name, err, c.names)
@@ -159,7 +164,8 @@ func TestPostRefuses(t *testing.T) {
 	// The positive control, each bound included.
 	for name, c := range map[string]map[string]any{
 		"as is": {}, "text 1": {"text": "x"}, "text 4000": {"text": strings.Repeat("é ", maxText/2-1) + "éé"}, "label 200": {"session_label": long(199) + "a"},
-		"bounds": {"repo": long(199) + "a", "branch": long(199) + "a", "about": slices.Repeat(ref("o/r", maxNumber), 10), "needs_you": slices.Repeat([]string{long(199) + "a"}, 10)},
+		"topic 120": {"reply_to": nil, "topic": long(119) + "a"},
+		"bounds":    {"repo": long(199) + "a", "branch": long(199) + "a", "about": slices.Repeat(ref("o/r", maxNumber), 10), "needs_you": slices.Repeat([]string{long(199) + "a"}, 10)},
 	} {
 		if _, _, err := Post(context.Background(), body(t, c), repos, now); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -184,6 +190,9 @@ func TestPostMasks(t *testing.T) {
 	}
 	if want := []string{"text", "session_label", "repo", "branch", "needs_you[1]"}; !slices.Equal(masked, want) {
 		t.Errorf("masked %v, want %v", masked, want)
+	}
+	if _, d, masked := build(t, map[string]any{"reply_to": nil, "topic": "What next,\n " + s}); d["topic"] != "What next, ghp_[masked]" || !slices.Equal(masked, []string{"topic"}) {
+		t.Errorf("topic %v, masked %v", d["topic"], masked)
 	}
 	if _, _, masked := build(t, map[string]any{"text": "a\u200bb\r\n"}); masked != nil {
 		t.Errorf("masked %v", masked)
@@ -336,7 +345,7 @@ func TestHandler(t *testing.T) {
 		{"early", old(good, skew+time.Second), 1, true, nil, 401, "skew", answer{Error: "timestamp: more than 5 minutes from the server's clock"}},
 		{"late over the rate", old(good, -skew-time.Second), 0, true, nil, 401, "skew", answer{Error: "timestamp: more than 5 minutes from the server's clock"}},
 		{"over the rate", old(good, 0), 0, true, nil, 429, "rate", answer{Error: "Too Many Requests"}},
-		{"invalid", old(bad, 0), 1, true, nil, 400, "invalid_body", answer{Error: "body: not a JSON object of the fields session, session_label, repo, branch, post_id, text, about, needs_you and corrects, each of its type"}},
+		{"invalid", old(bad, 0), 1, true, nil, 400, "invalid_body", answer{Error: "body: not a JSON object of the fields session, session_label, repo, branch, post_id, text, about, needs_you, corrects, reply_to and topic, each of its type"}},
 		{"too long, masked", old(long, 0), 1, true, nil, 400, "invalid_body", answer{Error: "text: 4004 characters, the limit is 4000", Masked: []string{"text"}}},
 		{"store refused", old(good, 0), 1, true, dbErr("22P05"), 400, "store_refused", answer{Error: "Bad Request", Masked: []string{"text"}}},
 		{"store down", old(good, 0), 1, true, dbErr("57P01"), 503, "store_unavailable", answer{Error: "Service Unavailable"}},

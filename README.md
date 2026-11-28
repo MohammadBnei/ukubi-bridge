@@ -112,6 +112,8 @@ agent-fleet's side is its ADR-0071 (dispatch) and ADR-0072 (approval-gated execu
   - `about`: up to 10 of `{"repo", "number"}`, the repo listed in `BRIDGE_INGEST_LAPTOP_REPOS`. Optional.
   - `needs_you`: absent, or up to 10 strings of 1 to 200 characters. An empty list is kept as one: it clears.
   - `corrects`: another post's `post_id`. Optional.
+  - `reply_to`: the `post_id` of the post it answers, from any session. Optional.
+  - `topic`: 1 to 120 characters on one line; the post opens a topic. Optional, not with `reply_to`.
 
   The server sets the source (`ingest/laptop`), `actor=machine`, the time (when it was received) and neither trust fact.
   Credentials in any text are replaced with `[masked]` before anything is stored or logged
