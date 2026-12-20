@@ -7,6 +7,7 @@ Rules: workspace CLAUDE.md; change rules mountain `plan/16-dev-rules.md`.
 
 ## Commands
 - `go test ./...` (store tests skip without `BRIDGE_TEST_DATABASE_URL`; a throwaway postgres:17 is in README "Tests").
+- CI vets and tests only the packages a change affects: `sh dev/affected.sh [base]` prints them, `sh dev/affected_test.sh` tests it.
 - `cd proto && buf lint && buf generate` regenerates the committed `proto/gen` (protoc-gen-go v1.36.12,
   protoc-gen-connect-go v1.21.0); CI fails on any diff under `proto/gen`.
 - Quality gate (`lint` job in `checks.yml`): `golangci-lint run --new-from-merge-base=origin/main ./...` (v2.16.0, `.golangci.yml`, shared with voconsteroid and tinker) and `sh dev/ratchet.sh origin/main` (complexity may not grow).

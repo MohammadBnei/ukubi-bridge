@@ -39,13 +39,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0 # dev/affected.sh diffs against the base
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
           cache: false # the split is explicit, see Cache keys
-      # Cache model (owner decision 2026-11-22): a PR restores and saves; push, tag,
-      # dispatch and schedule never restore (a PR job can forge
-      # the cache write key), they run cold and only save. Decided here in shell, not in an if:.
+      # Cache model (owner decision 2026-11-22): only a PR restores and saves. main never restores (a PR job can forge
+      # the cache write key), and no longer saves: its run builds only the affected packages, and PRs restore the
+      # newest entry, so a save from main would replace a fuller one. Decided here in shell, not in an if:.
       # CACHE_EPOCH is a user-level Forgejo variable; bump it to purge every cache at once.
       - name: Cache keys
         id: cachekeys
@@ -85,21 +87,24 @@ jobs:
           # An empty template: the store migrates on Open, so there is nothing to seed.
           template-hash: bridge
           timeout-seconds: '120'
-      - name: go vet + go test
+      # Only the packages the change can break (dev/affected.sh), so only what they import is compiled: the Kubernetes
+      # client, half of all the code, is built only for a change that reaches cmd/kwatch. vet takes -race too: the same
+      # flags as the tests, so it reuses their build.
+      - name: go vet + go test, affected packages
+        env:
+          # A PR always against main: its own `before` is the last push, and what failed there must run again.
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
         run: |
           set -euo pipefail
           export BRIDGE_TEST_DATABASE_URL="$DATABASE_URL"
-          go vet ./...
-          # Packages whose tests use the dev database run with -count=1 (Go cannot
-          # track database state); every other package may come from Go's test cache.
-          # Same flags, so the compiled test binaries are shared.
-          unc=(./cmd/bridge ./internal/store ./internal/bus)
-          go list "${unc[@]}" > "$RUNNER_TEMP/uncached.txt"
-          rest=()
-          while IFS= read -r pkg; do rest+=("$pkg"); done < <(go list ./... | grep -vxFf "$RUNNER_TEMP/uncached.txt" || true)
-          [ ${#rest[@]} -eq 0 ] || go test -race "${rest[@]}"
-          go test -race -count=1 "${unc[@]}"
+          sh dev/affected_test.sh
+          sh dev/affected.sh "$BASE" | tee "$RUNNER_TEMP/affected.txt"
+          mapfile -t pkgs < "$RUNNER_TEMP/affected.txt"
+          [ ${#pkgs[@]} -gt 0 ] || { echo "no package is affected"; exit 0; }
+          go vet -race "${pkgs[@]}"
+          go test -race -count=1 "${pkgs[@]}"
       - name: Save Go cache
+        if: steps.cachekeys.outputs.pr == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -113,7 +118,9 @@ jobs:
 
   # The quality gate, as voconsteroid's and tinker's: golangci-lint 2.16.0 with .golangci.yml on what a change
   # introduces, then the complexity ratchet. Both diff against origin/main, so the checkout is full.
+  # On a PR only: on main both would compare HEAD with itself.
   lint:
+    if: github.event_name == 'pull_request'
     runs-on: k8s-ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -126,9 +133,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false # the split is explicit, see Cache keys
-      # Cache model (owner decision 2026-11-22): a PR restores and saves; push, tag,
-      # dispatch and schedule never restore (a PR job can forge
-      # the cache write key), they run cold and only save. Decided here in shell, not in an if:.
+      # Cache model (owner decision 2026-11-22): only a PR restores and saves. main never restores (a PR job can forge
+      # the cache write key), and no longer saves: its run builds only the affected packages, and PRs restore the
+      # newest entry, so a save from main would replace a fuller one. Decided here in shell, not in an if:.
       # CACHE_EPOCH is a user-level Forgejo variable; bump it to purge every cache at once.
       - name: Cache keys
         id: cachekeys
@@ -173,6 +180,7 @@ jobs:
       - run: sh dev/ratchet.sh origin/main
 
       - name: Save Go cache
+        if: steps.cachekeys.outputs.pr == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
