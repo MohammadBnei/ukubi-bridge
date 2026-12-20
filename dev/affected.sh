@@ -9,7 +9,7 @@
 set -eu
 all() { go list ./...; exit; }
 base=$(git merge-base "${1:-origin/main}" HEAD 2>/dev/null) || all
-files=$(git diff --name-only --no-renames "$base" HEAD)
+files=$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)
 if printf '%s\n' "$files" | grep -xE 'go\.(mod|sum)|dev/affected\.sh|\.github/workflows/checks\.yml' >/dev/null; then all; fi
 
 tmp=$(mktemp -d)

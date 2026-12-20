@@ -24,6 +24,7 @@ echo '# x' >> helm/values.yaml;                       check "the helm values" "c
 echo '// x' >> internal/auth/auth.go;                 check "a library: its importers and the repo walkers" "cmd/bridge internal/auth internal/bus internal/contract"
 echo '// x' >> cmd/kwatch/main.go;                    check "kwatch" "cmd/bridge cmd/kwatch internal/contract"
 echo >> internal/forgejo/testdata/pull_request_opened.json; check "testdata" "cmd/bridge internal/forgejo"
+echo 'package metrics' > internal/metrics/é_test.go; check "a non-ASCII name" "cmd/bridge internal/alert internal/bus internal/contract internal/forgejo internal/ingest internal/metrics internal/store"
 echo >> go.sum;                                       check "the modules" "$every"
 start=nope
 echo x >> CLAUDE.md;                                  check "a base git cannot find" "$every"

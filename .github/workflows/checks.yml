@@ -9,15 +9,8 @@ on:
   pull_request:
   push:
     branches: [main]
-    # app.yml's paths: what it deploys is checked here.
-    paths:
-      - 'cmd/**'
-      - 'internal/**'
-      - 'go.mod'
-      - 'go.sum'
-      - 'Dockerfile'
-      - '.github/workflows/app.yml'
-      - '.github/workflows/checks.yml'
+    # No paths filter: the next push diffs only against its own before, so a skipped commit would never be tested.
+    # dev/affected.sh does the filtering.
 
 # A newer push to a PR supersedes its older run; a running one on main is not cancelled.
 concurrency:
