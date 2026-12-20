@@ -9,7 +9,7 @@ Rules: workspace CLAUDE.md; change rules mountain `plan/16-dev-rules.md`.
 - `go test ./...` (store tests skip without `BRIDGE_TEST_DATABASE_URL`; a throwaway postgres:17 is in README "Tests").
 - `cd proto && buf lint && buf generate` regenerates the committed `proto/gen` (protoc-gen-go v1.36.12,
   protoc-gen-connect-go v1.21.0); CI fails on any diff under `proto/gen`.
-- `golangci-lint` v2.14.0 (`lint` job in `checks.yml`).
+- Quality gate (`lint` job in `checks.yml`): `golangci-lint run --new-from-merge-base=origin/main ./...` (v2.16.0, `.golangci.yml`, shared with voconsteroid and tinker) and `sh dev/ratchet.sh origin/main` (complexity may not grow).
 - `python3 .github/scripts/check_trailers_test.py` tests the trailers check.
 
 ## Layout
