@@ -1,0 +1,70 @@
+# The Go lint gate. CI runs it with --new-from-merge-base=origin/main: only findings a change introduces fail, so old
+# code stays as it is until someone touches it. Complexity and size (cognitive, cyclomatic, statements, package
+# average) are dev/ratchet.sh's, which also catches an old function that grows.
+# Copied from voconsteroid's (which copied tinker's); keep the linter lists of the three equal.
+version: "2"
+linters:
+  default: none
+  # Bugs and agent slop, chosen by a full run on tinker and vos (2026-12-15). Left out as taste or noise: varnamelen,
+  # mnd, goconst, wrapcheck, err113, ireturn, inamedparam, revive, gochecknoglobals (ukubicheck's pkgstate owns
+  # package state in the apps), errname.
+  enable:
+    - errcheck
+    - ineffassign
+    - staticcheck
+    - unused
+    - dupl
+    - nestif
+    - bodyclose
+    - errorlint
+    - nilerr
+    - nilnil
+    - nilnesserr
+    - noctx
+    - errchkjson
+    - forcetypeassert
+    - exhaustive
+    - gosec
+    - gocritic
+    - modernize
+    - intrange
+    - copyloopvar
+    - usestdlibvars
+    - perfsprint
+    - misspell
+    - predeclared
+    - wastedassign
+    - unparam
+    - dupword
+    - canonicalheader
+    - musttag
+    - durationcheck
+    - makezero
+    - sqlclosecheck
+    - rowserrcheck
+    - recvcheck
+    - contextcheck
+    - fatcontext
+    - sloglint
+    - nolintlint
+    - mirror
+    - bidichk
+    - asciicheck
+    - exptostd
+    - spancheck
+    - unconvert
+  settings:
+    dupl: { threshold: 100 }
+    nestif: { min-complexity: 5 }
+    # A switch with a default branch handles the other values on purpose.
+    exhaustive: { default-signifies-exhaustive: true }
+  exclusions:
+    rules:
+      # tests read their own testdata by path and convert small test counts.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G304|G115"
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false # every finding on a line is reported
