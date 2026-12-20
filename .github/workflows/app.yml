@@ -1,7 +1,9 @@
-# Test and lint, then call the shared image.yml (ukubi-ci): it builds the bridge image on the build-runner
+# Call the shared image.yml (ukubi-ci): it builds the bridge image on the build-runner
 # LXC, pushes it to the in-cluster Zot registry, and pins <sha>@<digest> in helm/image.yaml on the `deploy` branch (ArgoCD layers it over helm/values.yaml) so ArgoCD rolls it
 # out. The bump (GITHUB_TOKEN) never triggers another run, and helm/** is not a trigger path, so it cannot loop.
 # No :latest is pushed any more (nothing pulls it).
+# Deploy first, fix forward (owner 2026-12-20): nothing here waits for tests or lint. They passed on the PR,
+# and checks.yml runs them again on the same push.
 #
 # This repo is PUBLIC, so no pull_request run reaches the build runner: this
 # workflow runs on push to main and dispatch only, and a PR runs checks.yml on
@@ -35,17 +37,9 @@ permissions:
   contents: read
 
 jobs:
-  # Forgejo runs no if: on a uses: job reliably, so the gate is a called workflow:
-  # checks.yml holds test and lint, on main as on a PR.
-  checks:
-    uses: ./.github/workflows/checks.yml
-    permissions:
-      contents: read
-
   # Build, push and deploy live in the shared ukubi-ci workflow (digest-pinned tag, stale-run guard, deploy job).
   # The workflow-level group above serialises main runs (Forgejo ignores image.yml's job-level groups).
   image:
-    needs: checks
     # Registry creds are readable only on push/workflow_dispatch (OIDC claim),
     # and image.yml's build job is the only one on the self-hosted runner.
     # No if: here: Forgejo evaluates a uses: job's if inside the called jobs.

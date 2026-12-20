@@ -1,15 +1,25 @@
-# Tests and lint on the Talos runner (k8s-ubuntu-latest). On a pull request, and
-# called from app.yml (workflow_call), whose image build needs them: main re-runs
-# the full gate before it builds. No image build on a PR (owner decision, CI/CD
-# split): images are CD's, built from reviewed main on the build runner.
+# Tests and lint on the Talos runner (k8s-ubuntu-latest). On a pull request, and on
+# a push to main beside app.yml, which does not wait for them (deploy first, fix
+# forward: owner 2026-12-20). A red run on main is fixed by the next commit.
+# No image build on a PR (owner decision, CI/CD split): images are CD's, built
+# from reviewed main on the build runner.
 name: checks
 
 on:
-  workflow_call:
   pull_request:
+  push:
+    branches: [main]
+    # app.yml's paths: what it deploys is checked here.
+    paths:
+      - 'cmd/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Dockerfile'
+      - '.github/workflows/app.yml'
+      - '.github/workflows/checks.yml'
 
-# A newer push to a PR supersedes its older run; app.yml's call never cancels.
-# The PR payload, not event_name, which Forgejo reports as workflow_call in a call.
+# A newer push to a PR supersedes its older run; a running one on main is not cancelled.
 concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event.pull_request && true || false }}
@@ -34,7 +44,7 @@ jobs:
           go-version-file: go.mod
           cache: false # the split is explicit, see Cache keys
       # Cache model (owner decision 2026-11-22): a PR restores and saves; push, tag,
-      # dispatch, schedule and workflow_call from main never restore (a PR job can forge
+      # dispatch and schedule never restore (a PR job can forge
       # the cache write key), they run cold and only save. Decided here in shell, not in an if:.
       # CACHE_EPOCH is a user-level Forgejo variable; bump it to purge every cache at once.
       - name: Cache keys
@@ -117,7 +127,7 @@ jobs:
           go-version-file: go.mod
           cache: false # the split is explicit, see Cache keys
       # Cache model (owner decision 2026-11-22): a PR restores and saves; push, tag,
-      # dispatch, schedule and workflow_call from main never restore (a PR job can forge
+      # dispatch and schedule never restore (a PR job can forge
       # the cache write key), they run cold and only save. Decided here in shell, not in an if:.
       # CACHE_EPOCH is a user-level Forgejo variable; bump it to purge every cache at once.
       - name: Cache keys
