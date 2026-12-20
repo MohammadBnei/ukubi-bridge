@@ -404,7 +404,9 @@ mounted as a directory so an edit reaches the pod without a restart. `dev.bnei.a
 their own types under it. The `dev.bnei.world.*` rows are atlas's (`bridge-atlas`, the tagging client, now also a
 publisher; its name is frozen, it is the event source). Node ids hold `/`, so the publish grant is the prefix `world/`;
 a subscription takes `world/*` (`*` matches `/`, so such ids are covered), and `world/` alone matches only `history.rebased`. A move (Realm/Parent/Group change) is not an event: the library re-reads
-atlas for current state.
+atlas for current state. The `dev.bnei.fleet.run.*` rows are core's too: `fleet.run.changed` is one event per run
+state change, on `fleet/run/<run id>`, carrying the run's ids and state (`run_id`, `state`, `repo`, `issue`, `client`,
+`ref`, `reason`, `occurred_at`), never a prompt, question or result text.
 
 An event whose type is not in the contract is still stored and delivered, with `flags: ["uncontracted"]` on the
 `CloudEvent`. Flags are computed at delivery against the current contract, so blessing a type unflags its backlog

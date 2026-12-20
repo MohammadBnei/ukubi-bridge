@@ -53,6 +53,18 @@ func TestHelmClientTable(t *testing.T) {
 			t.Errorf("bridge-core cannot publish on %s", sub)
 		}
 	}
+	// A fleet run event is core's to publish on the run's own thread, and
+	// bridge-game's to read there; the game publishes no run event.
+	if !slices.Contains(core.PublishTypes, "dev.bnei.fleet.run.") ||
+		!slices.ContainsFunc(core.PublishSubjects, func(pre string) bool { return strings.HasPrefix("fleet/run/x", pre) }) {
+		t.Errorf("bridge-core cannot publish a fleet run event: %+v", core)
+	}
+	if !game.mayRead([]string{"dev.bnei.fleet.run."}, []string{"fleet/run/*"}) {
+		t.Error("bridge-game cannot read the fleet run events")
+	}
+	if slices.ContainsFunc(game.PublishTypes, func(pre string) bool { return strings.HasPrefix("dev.bnei.fleet.run.changed", pre) }) {
+		t.Error("bridge-game may publish a fleet run event")
+	}
 	// No rule of core's may reach a human-facing type, on any subject; push's
 	// rules reach only needs_you. Checked on the rule prefixes themselves.
 	reaches := func(c Client, ty string) bool {
