@@ -99,7 +99,7 @@ func (r *Reconciler) Run(ctx context.Context, now time.Time) (int, error) {
 		}
 		req.Header.Set("Authorization", "Bearer "+jwt)
 		req.Header.Set("Accept", "application/vnd.github+json")
-		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+		req.Header.Set("X-Github-Api-Version", "2022-11-28")
 		resp, err := r.Client.Do(req)
 		if err != nil {
 			return nil, err
@@ -107,7 +107,7 @@ func (r *Reconciler) Run(ctx context.Context, now time.Time) (int, error) {
 		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
 			_ = resp.Body.Close()
 			return nil, fmt.Errorf("%w: %s %s: %d, retry-after %q, reset %q", ErrRateLimited, method, url,
-				resp.StatusCode, resp.Header.Get("Retry-After"), resp.Header.Get("X-RateLimit-Reset"))
+				resp.StatusCode, resp.Header.Get("Retry-After"), resp.Header.Get("X-Ratelimit-Reset"))
 		}
 		return resp, nil
 	}

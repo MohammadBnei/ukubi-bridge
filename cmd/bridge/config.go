@@ -244,7 +244,7 @@ var repoName = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 
 func set(csv string) map[string]bool {
 	m := map[string]bool{}
-	for _, s := range strings.Split(csv, ",") {
+	for s := range strings.SplitSeq(csv, ",") {
 		if s = strings.TrimSpace(s); s != "" {
 			m[s] = true
 		}

@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -97,13 +97,11 @@ func TestInsertCommitOrder(t *testing.T) {
 	ctx := context.Background()
 	var wg sync.WaitGroup
 	for i := range 200 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if _, err := s.Insert(ctx, ev(fmt.Sprint(i))); err != nil {
+		wg.Go(func() {
+			if _, err := s.Insert(ctx, ev(strconv.Itoa(i))); err != nil {
 				t.Error(err)
 			}
-		}()
+		})
 	}
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
@@ -323,13 +321,11 @@ func TestInsertAlertConcurrent(t *testing.T) {
 		}
 		var wg sync.WaitGroup
 		for _, st := range burst {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				if _, err := s.InsertAlert(ctx, alertEv(st)); err != nil {
 					t.Error(err)
 				}
-			}()
+			})
 		}
 		wg.Wait()
 		var n int

@@ -293,8 +293,7 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return tooLarge()
 		}
 		http.Error(w, "read body", http.StatusBadRequest)
@@ -313,7 +312,7 @@ func githubHandler(st *store.Store, policy github.Policy, secret []byte) http.Ha
 			http.Error(w, "bad signature", http.StatusUnauthorized)
 			return
 		}
-		kind, delivery := r.Header.Get("X-GitHub-Event"), r.Header.Get("X-GitHub-Delivery")
+		kind, delivery := r.Header.Get("X-Github-Event"), r.Header.Get("X-Github-Delivery")
 		e, err := github.Normalize(policy, kind, delivery, body, time.Now())
 		if errors.Is(err, github.ErrIgnored) {
 			w.WriteHeader(http.StatusNoContent)

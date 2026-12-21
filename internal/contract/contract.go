@@ -6,6 +6,7 @@ package contract
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -69,7 +70,7 @@ func ParseStrict(b []byte) ([]Entry, error) {
 
 func check(f file) ([]Entry, error) {
 	if len(f.Types) == 0 {
-		return nil, fmt.Errorf("no types")
+		return nil, errors.New("no types")
 	}
 	seen := map[string]bool{}
 	for _, e := range f.Types {

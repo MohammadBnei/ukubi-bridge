@@ -11,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 	"golang.org/x/oauth2"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/tools/cache"
 
@@ -62,7 +61,7 @@ func TestLoop(t *testing.T) {
 	// The stop closes every run, one still settling included, and sends every held Warning: the next start baselines
 	// on where they ended, so neither would ever be sent.
 	ev := func(count int32) *corev1.Event {
-		return &corev1.Event{ObjectMeta: metav1.ObjectMeta{UID: "u"}, Reason: "BackOff", Count: count,
+		return &corev1.Event{UID: "u", Reason: "BackOff", Count: count,
 			InvolvedObject: corev1.ObjectReference{Kind: "Pod", Namespace: "a", Name: "p"}}
 	}
 	outs := runWith(t, NewWatcher(time.Hour, 2*time.Hour, 3*time.Hour, 100), &warnings{every: time.Hour, sent: map[string]sent{}}, 10,

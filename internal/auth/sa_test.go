@@ -41,8 +41,8 @@ type saTokenClaims struct {
 
 func goodSA(now time.Time) saTokenClaims {
 	return saTokenClaims{
-		Claims: jwt.Claims{Issuer: K8sIssuer, Audience: jwt.Audience{"other", K8sAudience}, Subject: "system:serviceaccount:atlas:atlas",
-			Expiry: jwt.NewNumericDate(now.Add(time.Hour)), IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now)},
+		Issuer: K8sIssuer, Audience: jwt.Audience{"other", K8sAudience}, Subject: "system:serviceaccount:atlas:atlas",
+		Expiry: jwt.NewNumericDate(now.Add(time.Hour)), IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now),
 		K8s: &k8sClaim{Namespace: "atlas", Pod: &k8sPod{Name: "atlas-7d9f-x2"}, ServiceAccount: k8sPod{Name: "atlas"}},
 	}
 }
@@ -207,7 +207,7 @@ func TestHelmSAKey(t *testing.T) {
 		t.Fatal("BRIDGE_K8S_SA_KEY block not found")
 	}
 	var lines []string
-	for _, l := range strings.Split(string(m[1]), "\n") {
+	for l := range strings.SplitSeq(string(m[1]), "\n") {
 		lines = append(lines, strings.TrimSpace(l))
 	}
 	v, err := NewSA(strings.Join(lines, "\n"))

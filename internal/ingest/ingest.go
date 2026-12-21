@@ -120,8 +120,7 @@ func handler(key []byte, repos map[string]bool, insert func(context.Context, eve
 		_ = rc.SetReadDeadline(time.Now().Add(reading)) // only a recorder (a test) has none
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 		if err != nil {
-			var tooBig *http.MaxBytesError
-			if errors.As(err, &tooBig) {
+			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 				refuse(http.StatusRequestEntityTooLarge, "too_large", answer{})
 			} else {
 				refuse(http.StatusBadRequest, "unreadable", answer{})

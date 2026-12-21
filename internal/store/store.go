@@ -330,7 +330,7 @@ func (s *Store) GapUntagged(ctx context.Context, name string, seq int64, grace t
 		through AS (SELECT coalesce((SELECT id - 1 FROM next), (SELECT max(id) FROM events), $2) AS id)
 		UPDATE subscriptions u SET last_acked_id = GREATEST(u.last_acked_id, t.id), attempts = 0, last_seen = now(),
 			gap_from = LEAST(coalesce(u.gap_from, $2), $2),
-			gap_to   = GREATEST(coalesce(u.gap_to, t.id), t.id),
+			gap_to   = GREATEST(u.gap_to, t.id),
 			gap_ver  = u.gap_ver + 1
 		FROM through t WHERE u.name = $1 AND bridge_untagged(u.systems, $2)`, name, seq, grace.Seconds())
 	return tag.RowsAffected() == 1, err
@@ -650,7 +650,9 @@ func (s *Store) Tag(ctx context.Context, tagger string, tags []Tag) error {
 
 // producerName is the "name" of a raw producer record (a client row or route name); "unknown" when there is none.
 func producerName(p json.RawMessage) string {
-	var v struct{ Name string }
+	var v struct {
+		Name string `json:"name"`
+	}
 	if json.Unmarshal(p, &v) != nil || v.Name == "" {
 		return "unknown"
 	}

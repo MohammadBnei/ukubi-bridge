@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const real = "../../contract/events.yaml"
+const realPath = "../../contract/events.yaml"
 
 func TestLoadRules(t *testing.T) {
 	Reset()
@@ -19,7 +19,7 @@ func TestLoadRules(t *testing.T) {
 	if err := Load(filepath.Join(t.TempDir(), "missing.yaml")); err == nil || Loaded() {
 		t.Fatal("a missing file must fail and load nothing")
 	}
-	if err := Load(real); err != nil {
+	if err := Load(realPath); err != nil {
 		t.Fatal(err)
 	}
 	if !Loaded() || !Known("dev.bnei.forge.issues.opened") || !Known("dev.bnei.agent.anything") || Known("dev.bnei.nope.x") || Known("dev.bnei.agent") {
@@ -40,7 +40,7 @@ func TestLoadRules(t *testing.T) {
 // from a payload (forgejo, github, alert) have their own constructor tests.
 func TestSourceLiteralsContracted(t *testing.T) {
 	t.Cleanup(Reset)
-	if err := Load(real); err != nil {
+	if err := Load(realPath); err != nil {
 		t.Fatal(err)
 	}
 	lit := regexp.MustCompile(`"(dev\.bnei\.[a-z_.]*[a-z_])"`)
@@ -68,7 +68,7 @@ func TestSourceLiteralsContracted(t *testing.T) {
 // The shipped file passes the strict check (unknown fields, enums), which the runtime parser skips so an old
 // image accepts a newer contract.
 func TestRealStrict(t *testing.T) {
-	b, err := os.ReadFile(real)
+	b, err := os.ReadFile(realPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestPrefixForm(t *testing.T) {
 // dispatcher branches on (PR closed and opened, issue opened, comments, reviews, runs).
 func TestCoreConsumedTypesContracted(t *testing.T) {
 	t.Cleanup(Reset)
-	if err := Load(real); err != nil {
+	if err := Load(realPath); err != nil {
 		t.Fatal(err)
 	}
 	for _, ty := range []string{

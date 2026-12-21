@@ -35,8 +35,8 @@ func TestGithubHandlerRejectsOversizedBody(t *testing.T) {
 	big := strings.Repeat("x", maxBody+1)
 
 	for name, r := range map[string]*http.Request{
-		"content-length": httptest.NewRequest("POST", "/webhook/github", strings.NewReader(big)),
-		"chunked":        httptest.NewRequest("POST", "/webhook/github", io.NopCloser(strings.NewReader(big))),
+		"content-length": httptest.NewRequest(http.MethodPost, "/webhook/github", strings.NewReader(big)),
+		"chunked":        httptest.NewRequest(http.MethodPost, "/webhook/github", io.NopCloser(strings.NewReader(big))),
 	} {
 		if name == "chunked" {
 			r.ContentLength = -1
@@ -50,7 +50,7 @@ func TestGithubHandlerRejectsOversizedBody(t *testing.T) {
 
 	// At the cap it still reads, then fails the signature as unsigned.
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("POST", "/webhook/github", strings.NewReader(big[:maxBody])))
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/webhook/github", strings.NewReader(big[:maxBody])))
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("at cap: status %d, want 401", w.Code)
 	}
@@ -67,7 +67,7 @@ func forgejoPost(secret []byte, kind, delivery, body, sig string) *http.Request 
 	case "-":
 		sig = ""
 	}
-	r := httptest.NewRequest("POST", "/webhook/forgejo", strings.NewReader(body))
+	r := httptest.NewRequest(http.MethodPost, "/webhook/forgejo", strings.NewReader(body))
 	r.Header.Set("X-Forgejo-Event-Type", kind)
 	r.Header.Set("X-Forgejo-Delivery", delivery)
 	r.Header.Set("X-Forgejo-Signature", sig)

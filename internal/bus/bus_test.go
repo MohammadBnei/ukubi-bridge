@@ -779,8 +779,7 @@ func hqTag(seq int64, res string) *bridgev1.EventTag {
 // the tag beside it; Tag is the tagger's only.
 func TestTagSystems(t *testing.T) {
 	f := setup(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	ch, _ := f.systemStream(t, ctx, "bridge-core/hq", []string{"hq"}, nil)
 	for _, id := range []string{"t1", "t2", "t3"} {
 		f.publish(t, "app-token", ev(id, "app/"+id))
@@ -877,8 +876,7 @@ func TestTagSystems(t *testing.T) {
 // after it, so a later event tagged first is delivered after it, never instead.
 func TestTagOutOfOrder(t *testing.T) {
 	f := setup(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	ch, _ := f.systemStream(t, ctx, "bridge-core/ooo", []string{"hq"}, nil)
 	for _, id := range []string{"o1", "o2", "o3"} {
 		f.publish(t, "app-token", ev(id, "app/"+id))
@@ -905,8 +903,7 @@ func TestTagOutOfOrder(t *testing.T) {
 func TestTagGraceGap(t *testing.T) {
 	f := setup(t)
 	TagGrace = 500 * time.Millisecond
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	ch, done := f.systemStream(t, ctx, "bridge-core/grace", []string{"hq"}, nil)
 	f.publish(t, "app-token", ev("u1", "app/u1")) // never tagged
 	f.publish(t, "app-token", ev("u2", "app/u2"))

@@ -307,7 +307,7 @@ func TestStates(t *testing.T) {
 func TestWarnings(t *testing.T) {
 	ws := &warnings{every: 10 * time.Minute, sent: map[string]sent{}}
 	last := metav1.NewTime(time.Date(2026, 11, 21, 21, 40, 23, 0, time.UTC))
-	e := &corev1.Event{ObjectMeta: metav1.ObjectMeta{UID: "u1"}, Reason: "Unhealthy", Type: "Warning", Count: 3,
+	e := &corev1.Event{UID: "u1", Reason: "Unhealthy", Type: "Warning", Count: 3,
 		Message:        "Readiness probe failed: HTTP probe failed with statuscode: 500",
 		LastTimestamp:  last,
 		InvolvedObject: corev1.ObjectReference{Kind: "Pod", Namespace: "kube-system", Name: "kube-apiserver-talos-cp-3"},
@@ -340,7 +340,7 @@ func TestWarnings(t *testing.T) {
 	if o, ok := ws.observe(e, watchBase.Add(21*time.Minute)); !ok || o.ID != "k8s.warning/u1/5" {
 		t.Errorf("a repeat after every is sent at once, got %v %+v", ok, o)
 	}
-	node := &corev1.Event{ObjectMeta: metav1.ObjectMeta{UID: "u2", CreationTimestamp: last}, Reason: "NodeNotReady",
+	node := &corev1.Event{UID: "u2", CreationTimestamp: last, Reason: "NodeNotReady",
 		InvolvedObject: corev1.ObjectReference{Kind: "Node", Name: "talos-cp-1"}}
 	if o, ok := ws.observe(node, watchBase); !ok || o.Subject != "k8s/_/Node/talos-cp-1" || !o.Time.Equal(last.Time) {
 		t.Errorf("a cluster-scoped object, no event time but its creation: %+v", o)
@@ -351,7 +351,7 @@ func TestWarnings(t *testing.T) {
 // writes drops the event, or the field when it is no part of the subject.
 func TestWarningsRefuseForgedFields(t *testing.T) {
 	ok := func() *corev1.Event {
-		return &corev1.Event{ObjectMeta: metav1.ObjectMeta{UID: "u"}, Reason: "BackOff", Count: 1,
+		return &corev1.Event{UID: "u", Reason: "BackOff", Count: 1,
 			LastTimestamp:  metav1.NewTime(watchBase),
 			InvolvedObject: corev1.ObjectReference{Kind: "Pod", Namespace: "ukubi-stt", Name: "ukubi-stt-7d9f-x2", FieldPath: "spec.containers{stt}", APIVersion: "v1"},
 			Source:         corev1.EventSource{Component: "kubelet"}}
@@ -383,7 +383,7 @@ func TestWarningsRefuseForgedFields(t *testing.T) {
 func TestWarningsBaselineAtStart(t *testing.T) {
 	ws := &warnings{every: 10 * time.Minute, grace: 2 * time.Minute, since: watchBase, sent: map[string]sent{}}
 	ev := func(uid string, count int32, last time.Time) *corev1.Event {
-		return &corev1.Event{ObjectMeta: metav1.ObjectMeta{UID: types.UID(uid)}, Reason: "BackOff", Count: count,
+		return &corev1.Event{UID: types.UID(uid), Reason: "BackOff", Count: count,
 			LastTimestamp: metav1.NewTime(last), InvolvedObject: corev1.ObjectReference{Kind: "Pod", Namespace: "a", Name: "p"}}
 	}
 	if _, ok := ws.observe(ev("old", 3, watchBase.Add(-30*time.Minute)), watchBase); ok {

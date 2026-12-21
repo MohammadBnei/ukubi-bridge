@@ -347,7 +347,7 @@ func TestEnvBan(t *testing.T) {
 		t.Fatal(err)
 	}
 	abs, _ := filepath.Abs(root)
-	for _, dir := range strings.Fields(string(out)) {
+	for dir := range strings.FieldsSeq(string(out)) {
 		if rel, _ := filepath.Rel(abs, dir); !seen[filepath.ToSlash(rel)] {
 			t.Errorf("package %s was not walked", rel)
 		}

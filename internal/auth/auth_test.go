@@ -63,8 +63,8 @@ func sign(t *testing.T, alg jose.SignatureAlgorithm, k any, c tokenClaims) strin
 }
 
 func good(now time.Time) tokenClaims {
-	return tokenClaims{Claims: jwt.Claims{Issuer: iss, Audience: jwt.Audience{aud}, Subject: "bridge-core",
-		Expiry: jwt.NewNumericDate(now.Add(10 * time.Minute)), IssuedAt: jwt.NewNumericDate(now)}, AZP: aud}
+	return tokenClaims{Issuer: iss, Audience: jwt.Audience{aud}, Subject: "bridge-core",
+		Expiry: jwt.NewNumericDate(now.Add(10 * time.Minute)), IssuedAt: jwt.NewNumericDate(now), AZP: aud}
 }
 
 func TestVerify(t *testing.T) {

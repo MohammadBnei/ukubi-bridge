@@ -149,7 +149,7 @@ func TestMainTraces(t *testing.T) {
 	for _, p := range []string{"/webhook/github", "/webhook/alertmanager", "/webhook/grafana"} {
 		req, _ := http.NewRequest(http.MethodPost, addr+p, strings.NewReader("{}"))
 		if p == "/webhook/github" {
-			req.Header.Set("traceparent", traceparent)
+			req.Header.Set("Traceparent", traceparent)
 		}
 		r, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -159,7 +159,7 @@ func TestMainTraces(t *testing.T) {
 	}
 	api := bridgev1connect.NewBridgeServiceClient(http.DefaultClient, addr)
 	pub := connect.NewRequest(&bridgev1.PublishRequest{})
-	pub.Header().Set("traceparent", traceparent)
+	pub.Header().Set("Traceparent", traceparent)
 	if _, err := api.Publish(ctx, pub); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("Publish without a token: %v", err)
 	}
