@@ -55,7 +55,7 @@ func main() {
 	cfg, err := fromProcess()
 	if err != nil {
 		slog.Error("config", "err", err)
-		os.Exit(1)
+		os.Exit(1) //nolint:gocritic // exitAfterDefer: stop only restores signal handling, and the process ends here
 	}
 	b := newBridge(cfg)
 	w := NewWatcher(cfg.Settle, cfg.SettleCap, cfg.FlapWindow, cfg.FlapCount)

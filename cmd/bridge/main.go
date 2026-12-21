@@ -43,7 +43,7 @@ func main() {
 	cfg, cerr := fromProcess()
 	if cerr != nil {
 		cerr.log()
-		os.Exit(1)
+		os.Exit(1) //nolint:gocritic // exitAfterDefer: stop only restores signal handling, and the process ends here
 	}
 	for _, w := range cfg.Warnings {
 		w.warn()
@@ -176,7 +176,7 @@ func main() {
 	go func() {
 		defer close(shutdownDone)
 		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		// Subscribe streams never go idle, so Shutdown times out on them; Close
 		// cancels their contexts, or st.Close would wait on their connections.

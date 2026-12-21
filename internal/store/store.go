@@ -55,7 +55,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("apply schema: %w", err)
 	}
-	lctx, stop := context.WithCancel(context.Background())
+	lctx, stop := context.WithCancel(context.WithoutCancel(ctx)) // the listener outlives the call
 	s := &Store{db: db, stop: stop, wake: make(chan struct{})}
 	go s.listen(lctx)
 	return s, nil
