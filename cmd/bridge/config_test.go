@@ -340,7 +340,7 @@ func TestEnvBan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "list", "-f", "{{.Dir}}", "./...")
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-f", "{{.Dir}}", "./...")
 	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {

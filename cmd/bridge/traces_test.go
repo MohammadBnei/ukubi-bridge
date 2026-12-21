@@ -116,7 +116,7 @@ func TestMainTraces(t *testing.T) {
 	col := &collector{}
 	otlp := httptest.NewServer(col)
 	defer otlp.Close()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestMainTraces(t *testing.T) {
 	_ = ln.Close()
 	addr := "http://" + ln.Addr().String()
 
-	cmd := exec.Command(os.Args[0], "-test.run=^TestMainTraces$")
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMainTraces$")
 	cmd.Env = append(os.Environ(), "BRIDGE_MAIN_CHILD=1", "BRIDGE_DATABASE_URL="+u.String(), "BRIDGE_GITHUB_WEBHOOK_SECRET=s",
 		"PORT="+strconv.Itoa(port), "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="+otlp.URL+"/v1/traces")
 	var out strings.Builder
@@ -134,7 +134,7 @@ func TestMainTraces(t *testing.T) {
 	}
 	defer func() { _ = cmd.Process.Kill() }()
 	for i := 0; ; i++ {
-		if r, err := http.Get(addr + "/healthz"); err == nil {
+		if r, err := getCtx(t.Context(), http.DefaultClient, addr+"/healthz"); err == nil {
 			_ = r.Body.Close()
 			break
 		}
@@ -147,7 +147,7 @@ func TestMainTraces(t *testing.T) {
 	const caller = "0af7651916cd43dd8448eb211c80319c"
 	traceparent := "00-" + caller + "-b7ad6b7169203331-01"
 	for _, p := range []string{"/webhook/github", "/webhook/alertmanager", "/webhook/grafana"} {
-		req, _ := http.NewRequest(http.MethodPost, addr+p, strings.NewReader("{}"))
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, addr+p, strings.NewReader("{}"))
 		if p == "/webhook/github" {
 			req.Header.Set("Traceparent", traceparent)
 		}
@@ -175,7 +175,7 @@ func TestMainTraces(t *testing.T) {
 	// in flight when SIGTERM comes, and returns only after srv.Close (the alert handlers refuse before reading).
 	body, feed := io.Pipe()
 	defer func() { _ = feed.Close() }()
-	req, _ := http.NewRequest(http.MethodPost, addr+"/webhook/github", body)
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, addr+"/webhook/github", body)
 	go func() {
 		if r, err := http.DefaultClient.Do(req); err == nil {
 			_ = r.Body.Close()
@@ -225,7 +225,7 @@ func TestHandlersWait(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() {
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 		close(done)
 	}()
 	<-entered

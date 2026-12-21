@@ -35,8 +35,8 @@ func TestGithubHandlerRejectsOversizedBody(t *testing.T) {
 	big := strings.Repeat("x", maxBody+1)
 
 	for name, r := range map[string]*http.Request{
-		"content-length": httptest.NewRequest(http.MethodPost, "/webhook/github", strings.NewReader(big)),
-		"chunked":        httptest.NewRequest(http.MethodPost, "/webhook/github", io.NopCloser(strings.NewReader(big))),
+		"content-length": httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/webhook/github", strings.NewReader(big)),
+		"chunked":        httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/webhook/github", io.NopCloser(strings.NewReader(big))),
 	} {
 		if name == "chunked" {
 			r.ContentLength = -1
@@ -50,7 +50,7 @@ func TestGithubHandlerRejectsOversizedBody(t *testing.T) {
 
 	// At the cap it still reads, then fails the signature as unsigned.
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/webhook/github", strings.NewReader(big[:maxBody])))
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/webhook/github", strings.NewReader(big[:maxBody])))
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("at cap: status %d, want 401", w.Code)
 	}
@@ -67,7 +67,7 @@ func forgejoPost(secret []byte, kind, delivery, body, sig string) *http.Request 
 	case "-":
 		sig = ""
 	}
-	r := httptest.NewRequest(http.MethodPost, "/webhook/forgejo", strings.NewReader(body))
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/webhook/forgejo", strings.NewReader(body))
 	r.Header.Set("X-Forgejo-Event-Type", kind)
 	r.Header.Set("X-Forgejo-Delivery", delivery)
 	r.Header.Set("X-Forgejo-Signature", sig)
@@ -286,7 +286,7 @@ func TestInCluster(t *testing.T) {
 		if err := os.WriteFile(dir+"/token", []byte(tok), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		res, err := c.Get(srv.URL)
+		res, err := getCtx(t.Context(), c, srv.URL)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -296,7 +296,7 @@ func TestInCluster(t *testing.T) {
 		t.Errorf("bearers %v", got)
 	}
 	// A redirect is not followed: the token goes to the URL that was set, nowhere else.
-	res, err := c.Get(srv.URL + "/moved")
+	res, err := getCtx(t.Context(), c, srv.URL+"/moved")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,4 +307,13 @@ func TestInCluster(t *testing.T) {
 	if _, err := inCluster(t.TempDir()); err == nil {
 		t.Error("no CA file: a client anyway")
 	}
+}
+
+// getCtx is c.Get with a context.
+func getCtx(ctx context.Context, c *http.Client, url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.Do(req)
 }

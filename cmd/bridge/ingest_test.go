@@ -40,7 +40,7 @@ func laptopPost(key, body string, at time.Time) *http.Request {
 	ts := strconv.FormatInt(at.Unix(), 10)
 	m := hmac.New(sha256.New, []byte(key))
 	m.Write([]byte("ingest/laptop\n" + ts + "\n" + body))
-	r := httptest.NewRequest(http.MethodPost, "/ingest/laptop", strings.NewReader(body))
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/ingest/laptop", strings.NewReader(body))
 	r.Header.Set(ingest.TimestampHeader, ts)
 	r.Header.Set(ingest.SignatureHeader, hex.EncodeToString(m.Sum(nil)))
 	return r
@@ -115,7 +115,7 @@ func TestLaptopReadDeadline(t *testing.T) {
 	laptopRoute(func(p string, h http.Handler) { mux.Handle(p, tel.Handler(p, h)) }, func(context.Context, event.Event) (bool, error) { return true, nil }, Config{LaptopSecret: laptopKey()})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -225,7 +225,7 @@ func sign(key []byte, source, ts string, b []byte) string {
 
 func signed(key, b []byte, at time.Time) *http.Request {
 	ts := strconv.FormatInt(at.Unix(), 10)
-	r := httptest.NewRequest(http.MethodPost, "/ingest/laptop", bytes.NewReader(b))
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/ingest/laptop", bytes.NewReader(b))
 	r.Header.Set(TimestampHeader, ts)
 	r.Header.Set(SignatureHeader, sign(key, LaptopSource, ts, b))
 	return r
@@ -317,7 +317,7 @@ func TestHandler(t *testing.T) {
 	unsigned := func(h, v string) *http.Request { r := old(good, 0); r.Header.Set(h, v); return r }
 	const limit = 80 << 10
 	big := []byte(strings.Repeat(" ", limit+1))
-	broken := httptest.NewRequest(http.MethodPost, "/ingest/laptop", io.NopCloser(failing{}))
+	broken := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/ingest/laptop", io.NopCloser(failing{}))
 	dbErr := func(code string) error { return &pgconn.PgError{Code: code, Message: "x"} }
 	for _, c := range []struct {
 		name   string

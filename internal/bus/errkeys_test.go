@@ -11,6 +11,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -503,7 +504,7 @@ func TestFallbackMalformed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	res, err := srv.Client().Post(srv.URL+bridgev1connect.BridgeServicePublishProcedure, "application/json", strings.NewReader("{"))
+	res, err := postCtx(t.Context(), srv.Client(), srv.URL+bridgev1connect.BridgeServicePublishProcedure, "application/json", strings.NewReader("{"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -521,7 +522,7 @@ func TestFallbackMalformed(t *testing.T) {
 
 	env := make([]byte, 5, 6)
 	binary.BigEndian.PutUint32(env[1:], 1)
-	res, err = srv.Client().Post(srv.URL+bridgev1connect.BridgeServiceSubscribeProcedure, "application/connect+json", bytes.NewReader(append(env, '{')))
+	res, err = postCtx(t.Context(), srv.Client(), srv.URL+bridgev1connect.BridgeServiceSubscribeProcedure, "application/connect+json", bytes.NewReader(append(env, '{')))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -551,4 +552,14 @@ func TestFallbackMalformed(t *testing.T) {
 	if err != nil || proto.Unmarshal(raw, &k) != nil || k.GetKey() != "server.internal" {
 		t.Errorf("stream: key %q (%v)", k.GetKey(), err)
 	}
+}
+
+// postCtx is c.Post with a context.
+func postCtx(ctx context.Context, c *http.Client, url, contentType string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", contentType)
+	return c.Do(req)
 }

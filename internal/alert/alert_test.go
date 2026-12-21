@@ -60,7 +60,7 @@ func (f *fakeLog) insert(_ context.Context, e event.Event) (bool, error) {
 }
 
 func post(h http.Handler, auth, body string) int {
-	req := httptest.NewRequest(http.MethodPost, "/webhook/alertmanager", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/webhook/alertmanager", strings.NewReader(body))
 	if auth != "" {
 		req.Header.Set("Authorization", auth)
 	}
@@ -136,7 +136,7 @@ func TestStoreDownIs503(t *testing.T) {
 func TestHandlerCountsEvents(t *testing.T) {
 	h := Handler("alertmanager", "tok", func(context.Context, event.Event) (bool, error) { return true, nil })
 	body := `{"alerts":[{"status":"firing","fingerprint":"f","startsAt":"2026-01-01T00:00:00Z"}]}`
-	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(body))
 	r.Header.Set("Authorization", "Bearer tok")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
