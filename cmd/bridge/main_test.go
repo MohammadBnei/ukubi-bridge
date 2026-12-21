@@ -221,7 +221,7 @@ func TestMainWarnings(t *testing.T) {
 	}
 	find := func(lines []map[string]any, level, prefix string) bool {
 		for _, l := range lines {
-			if l["level"] == level && strings.HasPrefix(l["msg"].(string), prefix) {
+			if l["level"] == level && strings.HasPrefix(assertType[string](t, l["msg"]), prefix) {
 				return true
 			}
 		}
@@ -316,4 +316,14 @@ func getCtx(ctx context.Context, c *http.Client, url string) (*http.Response, er
 		return nil, err
 	}
 	return c.Do(req)
+}
+
+// assertType is v.(T) that fails the test instead of panicking.
+func assertType[T any](t testing.TB, v any) T {
+	t.Helper()
+	x, ok := v.(T)
+	if !ok {
+		t.Fatalf("%T is not %T", v, x)
+	}
+	return x
 }

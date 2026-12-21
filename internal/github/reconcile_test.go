@@ -35,10 +35,13 @@ func verifyJWT(pub *rsa.PublicKey, tok string, now time.Time) error {
 	if err := rsa.VerifyPKCS1v15(pub, crypto.SHA256, sum[:], sig); err != nil {
 		return err
 	}
-	var hdr struct{ Alg string }
+	var hdr struct {
+		Alg string `json:"alg"`
+	}
 	var c struct {
-		Iat, Exp int64
-		Iss      string
+		Iat int64  `json:"iat"`
+		Exp int64  `json:"exp"`
+		Iss string `json:"iss"`
 	}
 	h, _ := base64.RawURLEncoding.DecodeString(parts[0])
 	b, _ := base64.RawURLEncoding.DecodeString(parts[1])

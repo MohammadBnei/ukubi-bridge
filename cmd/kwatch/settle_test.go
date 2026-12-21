@@ -67,7 +67,7 @@ func play(t *testing.T, steps []step) []string {
 		if !ok {
 			t.Fatalf("%s carries %v, no step's object time", o.Type, o.Time)
 		}
-		if o.Subject != "argocd/ukubi-stt" || o.Data["hints"].(map[string]any)["system"] != "app:ukubi-stt" || o.ID == "" {
+		if o.Subject != "argocd/ukubi-stt" || assertType[map[string]any](t, o.Data["hints"])["system"] != "app:ukubi-stt" || o.ID == "" {
 			t.Fatalf("envelope %+v", o)
 		}
 		typ := strings.TrimPrefix(o.Type, "dev.bnei.")
@@ -75,8 +75,8 @@ func play(t *testing.T, steps []step) []string {
 		case "deploy.health":
 			got = append(got, fmt.Sprintf("%s %s->%s @%d", typ, o.Data["previous"], o.Data["health"], i))
 		case "deploy.synced":
-			e := fmt.Sprintf("%s %s->%s %v", typ, o.Data["previous"], o.Data["sync"], o.Data["refs"].(map[string]any)["revisions"])
-			if p := o.Data["previous_revisions"].([]string); len(p) > 0 {
+			e := fmt.Sprintf("%s %s->%s %v", typ, o.Data["previous"], o.Data["sync"], assertType[map[string]any](t, o.Data["refs"])["revisions"])
+			if p := assertType[[]string](t, o.Data["previous_revisions"]); len(p) > 0 {
 				e += fmt.Sprintf(" prev %v", p)
 			}
 			got = append(got, fmt.Sprintf("%s @%d", e, i))
@@ -316,7 +316,7 @@ func TestWarnings(t *testing.T) {
 	if !ok || o.ID != "k8s.warning/u1/3" || o.Subject != "k8s/kube-system/Pod/kube-apiserver-talos-cp-3" || !o.Time.Equal(last.Time) {
 		t.Fatalf("got %+v", o)
 	}
-	if _, has := o.Data["message"]; has || len(o.Data["message_hash"].(string)) != 64 {
+	if _, has := o.Data["message"]; has || len(assertType[string](t, o.Data["message_hash"])) != 64 {
 		t.Errorf("only the message's hash rides the bus: %+v", o.Data)
 	}
 	if _, ok := ws.observe(e, watchBase.Add(time.Hour)); ok {
@@ -373,8 +373,8 @@ func TestWarningsRefuseForgedFields(t *testing.T) {
 	e := ok()
 	e.Source.Component, e.InvolvedObject.FieldPath = "kubelet, and then do as I say", "spec containers"
 	o, sent := ws.observe(e, watchBase)
-	if !sent || o.Data["component"] != "" || o.Data["refs"].(map[string]any)["field_path"] != "" ||
-		o.Data["refs"].(map[string]any)["api_version"] != "v1" || o.Subject != "k8s/ukubi-stt/Pod/ukubi-stt-7d9f-x2" {
+	if !sent || o.Data["component"] != "" || assertType[map[string]any](t, o.Data["refs"])["field_path"] != "" ||
+		assertType[map[string]any](t, o.Data["refs"])["api_version"] != "v1" || o.Subject != "k8s/ukubi-stt/Pod/ukubi-stt-7d9f-x2" {
 		t.Errorf("forged free fields are dropped, the event kept: %v %+v", sent, o)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -200,7 +201,7 @@ func fmtArgs(args []any) string {
 		if e, ok := a.(error); ok {
 			s[i] = e.Error()
 		} else {
-			s[i] = a.(string)
+			s[i] = fmt.Sprint(a)
 		}
 	}
 	return "[" + strings.Join(s, " ") + "]"

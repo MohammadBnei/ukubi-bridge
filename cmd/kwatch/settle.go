@@ -105,7 +105,7 @@ func (w *Watcher) Observe(app, signal string, s State, now time.Time) []Out {
 			w.flapping[k] = true
 			out = append(out, Out{ID: "deploy.flapping/" + app + "/" + signal + "/" + s.RV, Type: "dev.bnei.deploy.flapping",
 				Subject: "argocd/" + app, Time: s.At, Data: appData(app, map[string]any{
-					"signal": signal, "transitions": n, "window": w.FlapWindow.String(), "current": s.Status})})
+					"signal": signal, "transitions": n, "window": w.FlapWindow.String(), "current": s.Status}, nil)})
 		}
 	case signal == sigSync && s.Status == "Synced":
 		r.synced = &s
@@ -178,7 +178,7 @@ func (w *Watcher) edge(k key, r *run) []Out {
 			return nil // A -> B -> A: nothing happened
 		}
 		base.ID, base.Type, base.Time = "deploy.health/"+k.app+"/"+r.to.RV, "dev.bnei.deploy.health", r.to.At
-		base.Data = appData(k.app, map[string]any{"health": r.to.Status, "previous": r.from.Status})
+		base.Data = appData(k.app, map[string]any{"health": r.to.Status, "previous": r.from.Status}, nil)
 	case sigSync:
 		if r.synced == nil {
 			return nil // never Synced
@@ -192,16 +192,19 @@ func (w *Watcher) edge(k key, r *run) []Out {
 		}
 		base.ID, base.Type, base.Time = "deploy.synced/"+k.app+"/"+s.RV, "dev.bnei.deploy.synced", s.At
 		base.Data = appData(k.app, map[string]any{"sync": s.Status, "previous": r.from.Status,
-			"previous_revisions": nonNil(prev), "phase": s.Phase})
-		base.Data["refs"].(map[string]any)["revisions"] = nonNil(s.Revisions)
+			"previous_revisions": nonNil(prev), "phase": s.Phase}, map[string]any{"revisions": nonNil(s.Revisions)})
 	}
 	return []Out{base}
 }
 
 // appData is an Application event's data: its refs, the System hint atlas turns into the tag (decision 6: the bridge
 // never resolves), and the event's own fields.
-func appData(app string, fields map[string]any) map[string]any {
-	fields["refs"] = map[string]any{"app": app}
+func appData(app string, fields, refs map[string]any) map[string]any {
+	if refs == nil {
+		refs = map[string]any{}
+	}
+	refs["app"] = app
+	fields["refs"] = refs
 	fields["hints"] = map[string]any{"system": "app:" + app}
 	return fields
 }

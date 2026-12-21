@@ -76,7 +76,7 @@ func keyed(code connect.Code, key Key, err error) *connect.Error {
 }
 
 // sourced is keyed with the source whose words err holds.
-func sourced(code connect.Code, key Key, source string, err error) *connect.Error {
+func sourced(code connect.Code, key Key, source string, err error) *connect.Error { //nolint:unparam // source names the failing backend; TestErrKeysForms pins a call with another one
 	return connectKeys.Sourced(code, key, source, err)
 }
 

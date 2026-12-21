@@ -61,6 +61,12 @@ func tokens() []string {
 		"123456789:"+fake("abcdefghijklmnopqrstuvwxyz0123456789_", 34), "M"+a[:24]+"."+a[:6]+"."+a[10:36])
 }
 
+// Prefixes that overlap where one token ends and the next begins (a leak of either is fine).
+const (
+	ageGithub = "AGE-SECRET-KEY-github_pat_"
+	ageChain  = "AGE-SECRET-KEY-github_pat_dckr_pat_dop_v1_sk-proj-"
+)
+
 func TestMaskTokens(t *testing.T) {
 	for n, s := range tokens() {
 		mid := max(len(s)/2, strings.IndexAny(s, "_-.:")+3)
@@ -71,7 +77,7 @@ func TestMaskTokens(t *testing.T) {
 			s[:mid] + "%E2%80%8B" + s[mid:], s[:mid] + "\r\n" + s[mid:], s[:mid] + `\r\n` + s[mid:], s[:mid] + "\n" + s[mid:], "it is\n" + s[:mid] + "\n" + s[mid:],
 			s[:mid] + "\n    " + s[mid:], "> " + s[:mid] + "\n> " + s[mid:], s[:mid] + "\\\n" + s[mid:], `"` + s[:mid] + `" + "` + s[mid:] + `"`, s[:mid] + `"` + s[mid:], s[:mid] + "**" + s[mid:] + "**",
 		} {
-			if w := leak(s, mask(t, text), 6); w != "" && !strings.HasPrefix(s, w) && !strings.HasPrefix("AGE-SECRET-KEY-github_pat_", w) && !strings.Contains("AGE-SECRET-KEY-github_pat_dckr_pat_dop_v1_sk-proj-", w) {
+			if w := leak(s, mask(t, text), 6); w != "" && !strings.HasPrefix(s, w) && !strings.HasPrefix(ageGithub, w) && !strings.Contains(ageChain, w) {
 				t.Errorf("token %d, form %d: %q", n, i, w)
 			}
 		}

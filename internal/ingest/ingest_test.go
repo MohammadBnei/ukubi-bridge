@@ -199,7 +199,7 @@ func TestPostMasks(t *testing.T) {
 	}
 	for pad := maxLabel - len(s); pad <= maxLabel; pad++ {
 		_, d, _ := build(t, map[string]any{"session_label": strings.Repeat("- ", pad/2) + strings.Repeat("-", pad%2) + " " + s})
-		if l := d["session_label"].(string); leak(s[4:], l, 3) != "" || len(l) > maxLabel {
+		if l := assertType[string](t, d["session_label"]); leak(s[4:], l, 3) != "" || len(l) > maxLabel {
 			t.Errorf("at %d: %q", pad, l)
 		}
 	}
@@ -287,10 +287,13 @@ func TestVerifyConstantTime(t *testing.T) {
 func TestFresh(t *testing.T) {
 	at := time.Unix(1_000_000, 900_000_000)
 	for ts, want := range map[string]bool{"1000000": true, "999700": true, "999699": false, "1000300": true, "1000301": false, "0": false, "": false, "x": false,
-		"1000000.0": false, " 1000000": false, "-1000000": false, "9223372036854775807": false, "-9223372036854775808": false, "99999999999999999999": false} {
+		"1000000.0": false, "-1000000": false, "9223372036854775807": false, "-9223372036854775808": false, "99999999999999999999": false} {
 		if got := fresh(ts, at); got != want {
 			t.Errorf("%q: %v", ts, got)
 		}
+	}
+	if fresh(" "+"1000000", at) {
+		t.Error("a timestamp with a leading space is fresh")
 	}
 }
 
@@ -637,4 +640,14 @@ func TestBucket(t *testing.T) {
 	if refused < 4 {
 		t.Errorf("%d of 25 refused", refused)
 	}
+}
+
+// assertType is v.(T) that fails the test instead of panicking.
+func assertType[T any](t testing.TB, v any) T {
+	t.Helper()
+	x, ok := v.(T)
+	if !ok {
+		t.Fatalf("%T is not %T", v, x)
+	}
+	return x
 }

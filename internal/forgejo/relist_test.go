@@ -171,7 +171,9 @@ func TestRelist(t *testing.T) {
 	// A relisted comment's issue is the thread's object, as in the webhook's.
 	for _, e := range log.events[2:4] {
 		var d struct {
-			Issue struct{ Title string } `json:"issue"`
+			Issue struct {
+				Title string `json:"title"`
+			} `json:"issue"`
 		}
 		if err := json.Unmarshal(e.Data, &d); err != nil || d.Issue.Title == "" {
 			t.Errorf("%s: issue without its title: %s", e.ID, e.Data)
@@ -278,7 +280,7 @@ func TestRelistKeepsCursor(t *testing.T) {
 	before := now.Add(-2 * time.Hour) // the window holds every fact
 	const repo = "/api/v1/repos/MohammadBnei/editable-blog"
 	shifted := func(routes map[string]any) {
-		routes[repo+"/pulls?page=2"] = append([]any{routes[repo+"/pulls"].([]any)[0]}, routes[repo+"/pulls?page=2"].([]any)...)
+		routes[repo+"/pulls?page=2"] = append([]any{assertType[[]any](t, routes[repo+"/pulls"])[0]}, assertType[[]any](t, routes[repo+"/pulls?page=2"])...)
 	}
 	for _, c := range []struct {
 		name   string
@@ -299,4 +301,14 @@ func TestRelistKeepsCursor(t *testing.T) {
 			t.Errorf("%s: cursor moved to %v", c.name, got)
 		}
 	}
+}
+
+// assertType is v.(T) that fails the test instead of panicking.
+func assertType[T any](t testing.TB, v any) T {
+	t.Helper()
+	x, ok := v.(T)
+	if !ok {
+		t.Fatalf("%T is not %T", v, x)
+	}
+	return x
 }

@@ -120,7 +120,7 @@ func TestMainTraces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := ln.Addr().(*net.TCPAddr).Port
+	port := assertType[*net.TCPAddr](t, ln.Addr()).Port
 	_ = ln.Close()
 	addr := "http://" + ln.Addr().String()
 

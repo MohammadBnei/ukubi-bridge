@@ -83,7 +83,7 @@ func registry(t *testing.T) map[string]string {
 			continue
 		}
 		for _, s := range g.Specs {
-			v := s.(*ast.ValueSpec)
+			v := assertType[*ast.ValueSpec](t, s)
 			if id, ok := v.Type.(*ast.Ident); !ok || id.Name != "Key" {
 				continue
 			}
@@ -494,7 +494,10 @@ func TestHandlerFallback(t *testing.T) {
 }
 
 // wireDetail is a detail of a Connect protocol error body.
-type wireDetail struct{ Type, Value string }
+type wireDetail struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
 
 // TestFallbackMalformed: an unreadable unary request is refused by Connect before the handler chain, so it carries no
 // key; a stream's is read inside the chain, so it is keyed server.internal, as both details, with Connect's code.
@@ -509,8 +512,8 @@ func TestFallbackMalformed(t *testing.T) {
 		t.Fatal(err)
 	}
 	var unary struct {
-		Code    string
-		Details []wireDetail
+		Code    string       `json:"code"`
+		Details []wireDetail `json:"details"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&unary); err != nil {
 		t.Fatal(err)
@@ -535,9 +538,9 @@ func TestFallbackMalformed(t *testing.T) {
 	}
 	var end struct {
 		Error struct {
-			Code    string
-			Details []wireDetail
-		}
+			Code    string       `json:"code"`
+			Details []wireDetail `json:"details"`
+		} `json:"error"`
 	}
 	if err := json.Unmarshal(b[5:], &end); err != nil {
 		t.Fatal(err)
@@ -562,4 +565,14 @@ func postCtx(ctx context.Context, c *http.Client, url, contentType string, body 
 	}
 	req.Header.Set("Content-Type", contentType)
 	return c.Do(req)
+}
+
+// assertType is v.(T) that fails the test instead of panicking.
+func assertType[T any](t testing.TB, v any) T {
+	t.Helper()
+	x, ok := v.(T)
+	if !ok {
+		t.Fatalf("%T is not %T", v, x)
+	}
+	return x
 }
