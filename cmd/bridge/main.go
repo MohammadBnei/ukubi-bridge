@@ -302,49 +302,62 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	return body, true
 }
 
-func githubHandler(st *store.Store, policy github.Policy, secret []byte) http.Handler {
+// webhook is what differs between the GitHub and Forgejo webhook handlers.
+type webhook struct {
+	name, route                string // log prefix, and the producer record's route name
+	signature, event, delivery string // request headers
+	verify                     func(secret, body []byte, header string) bool
+	normalize                  func(policy github.Policy, kind, delivery string, body []byte, now time.Time) (event.Event, error)
+	ignored                    error // normalize's "valid, but not carried"
+	metric                     string
+}
+
+func webhookHandler(st *store.Store, wh webhook, policy github.Policy, secret []byte) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, ok := readBody(w, r)
 		if !ok {
 			return
 		}
-		if !github.Verify(secret, body, r.Header.Get("X-Hub-Signature-256")) {
+		if !wh.verify(secret, body, r.Header.Get(wh.signature)) {
 			http.Error(w, "bad signature", http.StatusUnauthorized)
 			return
 		}
-		kind, delivery := r.Header.Get("X-Github-Event"), r.Header.Get("X-Github-Delivery")
-		e, err := github.Normalize(policy, kind, delivery, body, time.Now())
-		if errors.Is(err, github.ErrIgnored) {
+		kind, delivery := r.Header.Get(wh.event), r.Header.Get(wh.delivery)
+		e, err := wh.normalize(policy, kind, delivery, body, time.Now())
+		if errors.Is(err, wh.ignored) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		if err != nil {
-			slog.Warn("github: unusable delivery", "event", kind, "delivery", delivery, "err", err)
+			slog.Warn(wh.name+": unusable delivery", "event", kind, "delivery", delivery, "err", err)
 			http.Error(w, "unusable payload", http.StatusBadRequest)
 			return
 		}
-		e.Producer = event.Producer("route", "github-webhook")
+		e.Producer = event.Producer("route", wh.route)
 		inserted, err := st.Insert(r.Context(), e)
 		if store.Invalid(err) {
-			slog.Warn("github: store refused delivery", "event", kind, "delivery", delivery, "err", err)
+			slog.Warn(wh.name+": store refused delivery", "event", kind, "delivery", delivery, "err", err)
 			http.Error(w, "unusable payload", http.StatusBadRequest)
 			return
 		}
 		if err != nil {
-			// 503 so the delivery shows as failed in the App's delivery log.
-			// GitHub never retries on its own: the reconcile loop redelivers it
-			// within BRIDGE_RECONCILE_LOOKBACK. With reconcile off (no App
-			// credentials) or past that window, a manual redelivery from that log
-			// is the only recovery, and GitHub keeps deliveries for 3 days only:
-			// past that, nothing redelivers it.
-			slog.Error("github: store", "delivery", delivery, "err", err)
+			// 503 so the delivery shows as failed in the sender's delivery log. Neither forge retries on its own: see
+			// the reconcile (GitHub) and relist (Forgejo) loops for what brings a failed delivery back, and what
+			// needs a manual redelivery.
+			slog.Error(wh.name+": store", "delivery", delivery, "err", err)
 			http.Error(w, "store unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		metrics.Event(metrics.GithubWebhook, e.Type)
-		slog.Info("github: event", "type", e.Type, "subject", e.Subject, "actorTrusted", e.ActorTrusted, "threadOwned", e.ThreadOwned, "new", inserted)
+		metrics.Event(wh.metric, e.Type)
+		slog.Info(wh.name+": event", "type", e.Type, "subject", e.Subject, "actorTrusted", e.ActorTrusted, "threadOwned", e.ThreadOwned, "new", inserted)
 		w.WriteHeader(http.StatusAccepted)
 	})
+}
+
+func githubHandler(st *store.Store, policy github.Policy, secret []byte) http.Handler {
+	return webhookHandler(st, webhook{name: "github", route: "github-webhook", signature: "X-Hub-Signature-256",
+		event: "X-Github-Event", delivery: "X-Github-Delivery", verify: github.Verify, normalize: github.Normalize,
+		ignored: github.ErrIgnored, metric: metrics.GithubWebhook}, policy, secret)
 }
 
 // forgejoRoute adds POST /webhook/forgejo when its secret is set. Unset: no
@@ -372,49 +385,11 @@ func laptopRoute(route func(string, http.Handler), insert func(context.Context, 
 	route("POST /ingest/laptop", ingest.Laptop(cfg.LaptopSecret, cfg.LaptopRepos, insert))
 }
 
-// forgejoHandler is githubHandler for Forgejo's webhook (content type
-// application/json).
+// forgejoHandler is githubHandler for Forgejo's webhook (content type application/json).
 func forgejoHandler(st *store.Store, policy github.Policy, secret []byte) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, ok := readBody(w, r)
-		if !ok {
-			return
-		}
-		if !forgejo.Verify(secret, body, r.Header.Get("X-Forgejo-Signature")) {
-			http.Error(w, "bad signature", http.StatusUnauthorized)
-			return
-		}
-		kind, delivery := r.Header.Get("X-Forgejo-Event-Type"), r.Header.Get("X-Forgejo-Delivery")
-		e, err := forgejo.Normalize(policy, kind, delivery, body, time.Now())
-		if errors.Is(err, forgejo.ErrIgnored) {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		if err != nil {
-			slog.Warn("forgejo: unusable delivery", "event", kind, "delivery", delivery, "err", err)
-			http.Error(w, "unusable payload", http.StatusBadRequest)
-			return
-		}
-		e.Producer = event.Producer("route", "forgejo-webhook")
-		inserted, err := st.Insert(r.Context(), e)
-		if store.Invalid(err) {
-			slog.Warn("forgejo: store refused delivery", "event", kind, "delivery", delivery, "err", err)
-			http.Error(w, "unusable payload", http.StatusBadRequest)
-			return
-		}
-		if err != nil {
-			// 503 marks the delivery failed in the webhook's recent deliveries.
-			// Forgejo does not retry on its own and keeps no deliveries API: the
-			// relist loop brings back the facts it can list (factID), on repos it
-			// watches; anything else needs a manual redelivery from that list.
-			slog.Error("forgejo: store", "delivery", delivery, "err", err)
-			http.Error(w, "store unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		metrics.Event(metrics.ForgejoWebhook, e.Type)
-		slog.Info("forgejo: event", "type", e.Type, "subject", e.Subject, "actorTrusted", e.ActorTrusted, "threadOwned", e.ThreadOwned, "new", inserted)
-		w.WriteHeader(http.StatusAccepted)
-	})
+	return webhookHandler(st, webhook{name: "forgejo", route: "forgejo-webhook", signature: "X-Forgejo-Signature",
+		event: "X-Forgejo-Event-Type", delivery: "X-Forgejo-Delivery", verify: forgejo.Verify, normalize: forgejo.Normalize,
+		ignored: forgejo.ErrIgnored, metric: metrics.ForgejoWebhook}, policy, secret)
 }
 
 // retain deletes events older than keep every interval (infra-bootstrap
