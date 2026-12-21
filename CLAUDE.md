@@ -10,7 +10,7 @@ Rules: workspace CLAUDE.md; change rules mountain `plan/16-dev-rules.md`.
 - CI vets and tests only the packages a change affects: `sh dev/affected.sh [base]` prints them, `sh dev/affected_test.sh` tests it.
 - `cd proto && buf lint && buf generate` regenerates the committed `proto/gen` (protoc-gen-go v1.36.12,
   protoc-gen-connect-go v1.21.0); CI fails on any diff under `proto/gen`.
-- Quality gate (`lint` job in `checks.yml`): `golangci-lint run --new-from-merge-base=origin/main ./...` (v2.16.0, `.golangci.yml`, shared with voconsteroid and tinker) and `sh dev/ratchet.sh origin/main` (complexity may not grow).
+- Quality gate (`lint` job in `checks.yml`): `golangci-lint run ./...` on the whole tree (v2.16.0, `.golangci.yml`, shared with voconsteroid and tinker) and `sh dev/ratchet.sh origin/main` (complexity may not grow).
 - `python3 .github/scripts/check_trailers_test.py` tests the trailers check.
 
 ## Layout

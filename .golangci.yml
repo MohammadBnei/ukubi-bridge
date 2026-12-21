@@ -1,5 +1,4 @@
-# The Go lint gate. CI runs it with --new-from-merge-base=origin/main: only findings a change introduces fail, so old
-# code stays as it is until someone touches it. Complexity and size (cognitive, cyclomatic, statements, package
+# The Go lint gate. CI runs it on the whole tree: any finding fails. Complexity and size (cognitive, cyclomatic, statements, package
 # average) are dev/ratchet.sh's, which also catches an old function that grows.
 # Copied from voconsteroid's (which copied tinker's); keep the linter lists of the three equal.
 version: "2"

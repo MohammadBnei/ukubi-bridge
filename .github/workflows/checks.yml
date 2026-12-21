@@ -109,8 +109,8 @@ jobs:
         if: always()
         uses: MohammadBnei/ukubi-ci/actions/dev-db-release@d683f2091575188024f7e1200e619977d9db19ae # ukubi-ci PR 28 head; re-pin to the release
 
-  # The quality gate, as voconsteroid's and tinker's: golangci-lint 2.16.0 with .golangci.yml on what a change
-  # introduces, then the complexity ratchet. Both diff against origin/main, so the checkout is full.
+  # The quality gate, as voconsteroid's and tinker's: golangci-lint 2.16.0 with .golangci.yml on the whole tree,
+  # then the complexity ratchet. Both diff against origin/main, so the checkout is full.
   # On a PR only: on main both would compare HEAD with itself.
   lint:
     if: github.event_name == 'pull_request'
@@ -168,8 +168,8 @@ jobs:
           echo "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758  golangci-lint-2.16.0-linux-amd64.tar.gz" | sha256sum -c -
           tar xzf golangci-lint-2.16.0-linux-amd64.tar.gz
           echo "$RUNNER_TEMP/golangci-lint-2.16.0-linux-amd64" >> "$GITHUB_PATH"
-      # Only findings a change introduces fail (.golangci.yml); the ratchet stops complexity from growing (dev/ratchet.sh).
-      - run: golangci-lint run --new-from-merge-base=origin/main ./...
+      # The whole tree is gated (.golangci.yml); the ratchet stops complexity from growing (dev/ratchet.sh).
+      - run: golangci-lint run ./...
       - run: sh dev/ratchet.sh origin/main
 
       - name: Save Go cache

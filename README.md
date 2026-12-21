@@ -579,7 +579,7 @@ untracked generated file. `git diff` alone would not see an untracked one.
 
 ## Other checks
 
-- `golangci-lint` v2.14.0 with the default linters, the `lint` job in
+- `golangci-lint` v2.16.0 with `.golangci.yml`, run on the whole tree by the `lint` job in
   `checks.yml`. An ignored error is written `_ = x.Close()`; a deferred one
   `defer func() { _ = x.Close() }()`.
 - `.github/workflows/trailers.yml` scans every commit message of a pull request
