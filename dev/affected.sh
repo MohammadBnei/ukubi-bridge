@@ -24,7 +24,7 @@ printf '%s\n' "$files" | while IFS= read -r f; do
   git grep -lF "$f\"" -- '*_test.go' | dir >> "$tmp/rerun"
 done
 if printf '%s\n' "$files" | grep '\.go$' >/dev/null; then
-  git grep -l 'filepath\.WalkDir' -- '*_test.go' | dir >> "$tmp/rerun"
+  git grep -lE '(filepath|fs)\.WalkDir' -- '*_test.go' | dir >> "$tmp/rerun"
 fi
 
 # Through files, not pipes: a failing go list must stop the script, not print too few packages.
