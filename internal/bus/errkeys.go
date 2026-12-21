@@ -20,8 +20,8 @@ import (
 type Key = errs.Key
 
 const (
-	keyBearer        Key = "auth.bearer_required"
-	keyToken         Key = "auth.token_invalid"
+	keyBearer        Key = "auth.bearer_required" //nolint:gosec // G101: an error key name, not a credential
+	keyToken         Key = "auth.token_invalid"   //nolint:gosec // G101: an error key name, not a credential
 	keyNoKey         Key = "auth.no_key_pinned"
 	keyExpired       Key = "auth.token_expired"
 	keyNotClient     Key = "auth.not_a_client"

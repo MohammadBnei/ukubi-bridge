@@ -127,7 +127,7 @@ func (v view) text() (string, []int32) {
 			at = append(at, int32(i))
 		}
 	}
-	return b.String(), append(at, int32(len(v)))
+	return b.String(), append(at, int32(len(v))) //nolint:gosec // G115: a masked value is far below 2 GiB (bodies are capped)
 }
 
 // views are the readings the rules run on: the text as it is; folded and unescaped; and that with line breaks, quotes
@@ -256,7 +256,7 @@ func join(v view, r rune) view {
 
 const (
 	tok        = `[0-9A-Za-z_\-\x{E000}]`
-	passWord   = `pass(?:word|wd|phrase|code)s?|pwd|mdp|mot[ _\-]de[ _\-]passe`
+	passWord   = `pass(?:word|wd|phrase|code)s?|pwd|mdp|mot[ _\-]de[ _\-]passe` //nolint:gosec // G101: a regex that finds secrets, not one
 	secretWord = `(?:` + passWord + `|secrets?|tokens?|credentials?|creds|jeton|connection[ _\-]?string|` +
 		`(?:api|access|private|secret|signing|encryption|master|shared|deploy|license|hmac|auth)[ _.\-]?keys?)`
 	// name ends in a secretWord; a query string's names have their own rule.

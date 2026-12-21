@@ -60,10 +60,10 @@ linters:
     exhaustive: { default-signifies-exhaustive: true }
   exclusions:
     rules:
-      # tests read their own testdata by path and convert small test counts.
+      # tests read their own testdata by path, convert small test counts, hold fake tokens, and re-run their own binary.
       - path: _test\.go
         linters: [gosec]
-        text: "G304|G115"
+        text: "G304|G115|G101|G204|G702"
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

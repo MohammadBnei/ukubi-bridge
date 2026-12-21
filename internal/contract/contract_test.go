@@ -1,8 +1,8 @@
 package contract
 
 import (
-	"os"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
