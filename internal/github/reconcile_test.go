@@ -83,7 +83,9 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if page+1 < len(f.pages) {
 			w.Header().Set("Link", fmt.Sprintf(`<http://%s/app/hook/deliveries?per_page=100&cursor=%d>; rel="next"`, r.Host, page+1))
 		}
-		_ = json.NewEncoder(w).Encode(f.pages[page])
+		if err := json.NewEncoder(w).Encode(f.pages[page]); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/attempts"):
 		f.mu.Lock()
 		f.posted = append(f.posted, r.URL.Path)

@@ -97,7 +97,9 @@ type answer struct {
 func reply(w http.ResponseWriter, code int, a answer) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(a)
+	if err := json.NewEncoder(w).Encode(a); err != nil {
+		slog.Warn("ingest reply", "err", err) // the client went away
+	}
 }
 
 // Laptop serves POST /ingest/laptop. repos are the repos a post may be about; insert is store.Insert.

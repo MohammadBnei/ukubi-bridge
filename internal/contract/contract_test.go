@@ -2,6 +2,7 @@ package contract
 
 import (
 	"os"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -46,19 +47,26 @@ func TestSourceLiteralsContracted(t *testing.T) {
 	lit := regexp.MustCompile(`"(dev\.bnei\.[a-z_.]*[a-z_])"`)
 	seen := 0
 	for _, dir := range []string{"../../cmd", "../../internal"} {
-		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		fsys := os.DirFS(dir)
+		err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-				return nil
+				return err
 			}
-			b, _ := os.ReadFile(p)
+			b, err := fs.ReadFile(fsys, p)
+			if err != nil {
+				return err
+			}
 			for _, m := range lit.FindAllStringSubmatch(string(b), -1) {
 				seen++
 				if !Known(m[1]) {
-					t.Errorf("%s emits %s: not in contract/events.yaml", p, m[1])
+					t.Errorf("%s/%s emits %s: not in contract/events.yaml", dir, p, m[1])
 				}
 			}
 			return nil
 		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	if seen < 4 {
 		t.Errorf("%d literals: the check no longer sees kwatch's types", seen)

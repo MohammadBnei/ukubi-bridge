@@ -111,7 +111,10 @@ func TestVerify(t *testing.T) {
 
 func unsigned(t *testing.T, c tokenClaims) string {
 	t.Helper()
-	b, _ := json.Marshal(c)
+	b, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
 	enc := base64.RawURLEncoding.EncodeToString
 	return enc([]byte(`{"alg":"none"}`)) + "." + enc(b) + "."
 }
@@ -132,7 +135,7 @@ func TestNoCertRefusesAll(t *testing.T) {
 		t.Fatal("a truncated second certificate was dropped silently")
 	}
 	k := key(t)
-	if _, _, err := v.Verify(sign(t, jose.RS256, k, good(time.Now()))); err != ErrNoKey {
+	if _, _, err := v.Verify(sign(t, jose.RS256, k, good(time.Now()))); !errors.Is(err, ErrNoKey) {
 		t.Fatalf("got %v, want ErrNoKey", err)
 	}
 }
@@ -159,7 +162,9 @@ func TestCompare(t *testing.T) {
 		for i, k := range publish {
 			set.Keys = append(set.Keys, jose.JSONWebKey{Key: k, KeyID: fmt.Sprint("kid", i), Algorithm: "RS256", Use: "sig"})
 		}
-		_ = json.NewEncoder(w).Encode(set)
+		if err := json.NewEncoder(w).Encode(set); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer srv.Close()
 	check := func(all bool) error {

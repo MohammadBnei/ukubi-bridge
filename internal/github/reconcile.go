@@ -62,11 +62,22 @@ func ParseKey(pemText string) (*rsa.PrivateKey, error) {
 	return rk, nil
 }
 
+// statusErr is a failed call's error: the status, and the decode error under it when there was one.
+func statusErr(op string, status int, err error) error {
+	if err == nil {
+		return fmt.Errorf("%s: status %d", op, status)
+	}
+	return fmt.Errorf("%s: status %d: %w", op, status, err)
+}
+
 // AppJWT signs the App's RS256 JWT. iat is backdated 60s for clock drift;
 // GitHub refuses exp more than 10 minutes out.
 func AppJWT(appID string, key *rsa.PrivateKey, now time.Time) (string, error) {
 	enc := base64.RawURLEncoding
-	claims, _ := json.Marshal(map[string]any{"iat": now.Add(-60 * time.Second).Unix(), "exp": now.Add(9 * time.Minute).Unix(), "iss": appID})
+	claims, err := json.Marshal(map[string]any{"iat": now.Add(-60 * time.Second).Unix(), "exp": now.Add(9 * time.Minute).Unix(), "iss": appID})
+	if err != nil {
+		return "", err
+	}
 	signing := enc.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
 	sum := sha256.Sum256([]byte(signing))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
@@ -125,8 +136,8 @@ func (r *Reconciler) Run(ctx context.Context, now time.Time) (int, error) {
 		var page []delivery
 		err = json.NewDecoder(resp.Body).Decode(&page)
 		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusOK || err != nil {
-			return 0, fmt.Errorf("list deliveries: status %d: %v", resp.StatusCode, err)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			return 0, statusErr("list deliveries", resp.StatusCode, err)
 		}
 		url = ""
 		if m := nextLink.FindStringSubmatch(resp.Header.Get("Link")); m != nil {

@@ -88,7 +88,7 @@ func check(f file) ([]Entry, error) {
 
 // Load reads path and, if it parses, makes it the current contract.
 func Load(path string) error {
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // G304: path is the operator-configured contract file
 	if err != nil {
 		return err
 	}

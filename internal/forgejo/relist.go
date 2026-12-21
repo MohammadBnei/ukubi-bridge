@@ -323,8 +323,11 @@ func (r *Relister) get(ctx context.Context, token, u string, v any) (http.Header
 	}
 	err = json.NewDecoder(resp.Body).Decode(v)
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || err != nil {
-		return nil, fmt.Errorf("GET %s: status %d: %v", req.URL.Path, resp.StatusCode, err)
+	if err != nil {
+		return nil, fmt.Errorf("GET %s: status %d: %w", req.URL.Path, resp.StatusCode, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: status %d", req.URL.Path, resp.StatusCode)
 	}
 	return resp.Header, nil
 }

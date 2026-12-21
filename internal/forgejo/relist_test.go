@@ -106,7 +106,9 @@ func fakeForgejo(t *testing.T, edit func(map[string]any), since *[]string) *http
 			http.NotFound(w, r)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(body)
+		if err := json.NewEncoder(w).Encode(body); err != nil {
+			t.Error(err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 	return srv

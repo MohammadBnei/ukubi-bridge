@@ -175,7 +175,10 @@ func TestReviewIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	cm["review"] = map[string]any{"type": "pull_request_review_comment", "content": ""}
-	empty, _ := json.Marshal(cm)
+	empty, err := json.Marshal(cm)
+	if err != nil {
+		t.Fatal(err)
+	}
 	ids := map[string]bool{}
 	for _, d := range []string{"delivery-a", "delivery-b"} {
 		e, err := Normalize(policy, "pull_request_review_comment", d, empty, time.Unix(0, 0))
@@ -188,7 +191,10 @@ func TestReviewIDs(t *testing.T) {
 		t.Errorf("two inline comments on one head: ids %v, want 2", ids)
 	}
 	cm["review"] = map[string]any{"id": 77, "content": ""} // the relist loop's
-	relisted, _ := json.Marshal(cm)
+	relisted, err := json.Marshal(cm)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if e, err := Normalize(policy, "pull_request_review_comment", "", relisted, time.Unix(0, 0)); err != nil || e.ID != "pr/42/review/comment/77" {
 		t.Errorf("relisted COMMENT review: id %q (%v)", e.ID, err)
 	}
@@ -197,7 +203,10 @@ func TestReviewIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	pl["commit_id"] = "abc"
-	body, _ := json.Marshal(pl)
+	body, err := json.Marshal(pl)
+	if err != nil {
+		t.Fatal(err)
+	}
 	e, err := Normalize(policy, "pull_request_review_approved", "", body, time.Unix(0, 0))
 	if err != nil || e.ID != "pr/42/review/approved/ukubi-review/abc/"+textSum("LGTM") {
 		t.Errorf("commit_id: %q %v", e.ID, err)

@@ -48,12 +48,19 @@ type Event struct {
 
 // Producer builds the raw producer record for kind "client" or "route".
 func Producer(kind, name string) json.RawMessage {
-	b, _ := json.Marshal(map[string]string{"kind": kind, "name": name}) // strings only: cannot fail
-	return b
+	return marshalStrings(map[string]string{"kind": kind, "name": name})
 }
 
 // PodProducer is a client's producer record with the pod its token was bound to.
 func PodProducer(name, ns, sa, pod string) json.RawMessage {
-	b, _ := json.Marshal(map[string]string{"kind": "client", "name": name, "ns": ns, "sa": sa, "pod": pod}) // strings only: cannot fail
+	return marshalStrings(map[string]string{"kind": "client", "name": name, "ns": ns, "sa": sa, "pod": pod})
+}
+
+// marshalStrings encodes a string map; json.Marshal cannot fail on one.
+func marshalStrings(m map[string]string) json.RawMessage {
+	b, err := json.Marshal(m)
+	if err != nil {
+		panic(err)
+	}
 	return b
 }

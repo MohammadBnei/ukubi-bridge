@@ -128,7 +128,7 @@ func TestNewSA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSA(\"\"): %v", err)
 	}
-	if _, err := v.Verify(signSA(t, jose.RS256, key(t), goodSA(time.Now()))); err != ErrNoSAKey {
+	if _, err := v.Verify(signSA(t, jose.RS256, key(t), goodSA(time.Now()))); !errors.Is(err, ErrNoSAKey) {
 		t.Fatalf("got %v, want ErrNoSAKey", err)
 	}
 	k := key(t)

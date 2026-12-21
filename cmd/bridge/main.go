@@ -217,7 +217,7 @@ const saDir = "/var/run/secrets/kubernetes.io/serviceaccount"
 // inCluster is a client for the API server's JWKS: the cluster CA, and the pod's own token, re-read on every request
 // (the kubelet rotates it).
 func inCluster(dir string) (*http.Client, error) {
-	ca, err := os.ReadFile(dir + "/ca.crt")
+	ca, err := os.ReadFile(dir + "/ca.crt") //nolint:gosec // G304: dir is the fixed service-account mount (or a test dir)
 	if err != nil {
 		return nil, err
 	}

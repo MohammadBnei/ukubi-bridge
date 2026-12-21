@@ -427,7 +427,7 @@ func TestFallback(t *testing.T) {
 				t.Errorf("%s %s: %v key %q", c.name, form, got, k)
 				return
 			}
-			if c.err == sentinel && (ce.Meta().Get("X-Why") != "gone" || ce.Details()[0].Type() != why.Type()) {
+			if errors.Is(c.err, sentinel) && (ce.Meta().Get("X-Why") != "gone" || ce.Details()[0].Type() != why.Type()) {
 				t.Errorf("%s %s: the sentinel's meta or detail was lost: %v", c.name, form, got)
 			}
 		}
